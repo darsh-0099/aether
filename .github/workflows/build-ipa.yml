@@ -1,1 +1,50 @@
+name: Build Aether IPA
 
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Unsigned iOS IPA
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: Aether
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Release App (Unsigned)
+        run: |
+          xcodebuild \
+            -project Aether.xcodeproj \
+            -scheme Aether \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/Aether.app Payload/
+          zip -r Aether.ipa Payload
+          ls -lh Aether.ipa
+
+      - name: Upload Aether.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aether-IPA
+          path: Aether/Aether.ipa
